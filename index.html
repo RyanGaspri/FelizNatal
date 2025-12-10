@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Feliz Natal - Árvore Realista</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
+
+    <style>
+        /* Animações personalizadas */
+        
+        @keyframes glow-star {
+            0%, 100% { filter: drop-shadow(0 0 10px #fbbf24) drop-shadow(0 0 20px #fbbf24); transform: scale(1); }
+            50% { filter: drop-shadow(0 0 20px #fff7ed) drop-shadow(0 0 40px #fbbf24); transform: scale(1.1); }
+        }
+
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.3; transform: scale(0.8); }
+            50% { opacity: 1; transform: scale(1.2); box-shadow: 0 0 10px currentColor; }
+        }
+
+        @keyframes sway {
+            0%, 100% { transform: rotate(-5deg); }
+            50% { transform: rotate(5deg); }
+        }
+
+        /* NOVA ANIMAÇÃO: Rasante pela tela */
+        @keyframes sleigh-flyby {
+            0% { 
+                transform: translateX(-120vw) translateY(-50px) rotateZ(5deg) scale(0.8); 
+                opacity: 0;
+            }
+            5% { opacity: 1; }
+            25% { 
+                /* Cruza a tela rapidamente nos primeiros 25% do tempo */
+                transform: translateX(120vw) translateY(20px) rotateZ(-5deg) scale(1.1); 
+                opacity: 1;
+            }
+            26% { opacity: 0; } /* Fica invisível instantaneamente após passar */
+            100% { 
+                /* Permanece fora da tela pelo resto do ciclo */
+                transform: translateX(120vw) translateY(20px); 
+                opacity: 0;
+            }
+        }
+
+        /* Animação interna do trenó para manter o movimento de galope vertical */
+        @keyframes gallop {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-5px); }
+        }
+
+        /* NOVA ANIMAÇÃO: Movimento das patas das renas (Path Morphing) */
+        /* Alterna entre duas formas do corpo para simular a corrida */
+        @keyframes run-cycle {
+            0%, 100% {
+                /* Patas esticadas (Forma original) */
+                d: path('M10,35 Q15,30 20,35 Q25,30 35,35 L35,45 L30,45 L30,55 L25,55 L25,45 L15,45 L15,50 L10,50 L10,40 Z');
+            }
+            50% {
+                /* Patas recolhidas (Nova forma com coordenadas ajustadas) */
+                d: path('M10,35 Q15,30 20,35 Q25,30 35,35 L35,45 L32,48 L28,53 L23,53 L23,48 L17,48 L19,53 L14,53 L10,40 Z');
+            }
+        }
+
+        /* Classe aplicada aos corpos das renas para ativar o morphing */
+        .reindeer-body {
+            /* Define o caminho inicial explicitamente para suavizar a animação CSS */
+            d: path('M10,35 Q15,30 20,35 Q25,30 35,35 L35,45 L30,45 L30,55 L25,55 L25,45 L15,45 L15,50 L10,50 L10,40 Z');
+            animation: run-cycle 0.6s linear infinite;
+        }
+
+        .text-gold-gradient {
+            background: linear-gradient(to bottom, #fef9c3 0%, #d97706 50%, #b45309 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0px 2px 4px rgba(0,0,0,0.3);
+            filter: drop-shadow(0 0 5px rgba(251, 191, 36, 0.5));
+        }
+
+        .pine-branch {
+            width: 0;
+            height: 0;
+            border-left: 10px solid transparent;
+            border-right: 10px solid transparent;
+            border-bottom: 30px solid;
+            position: absolute;
+            transform-origin: top center;
+        }
+
+        .ornament-shine {
+            background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.8), rgba(255,255,255,0) 20%);
+        }
+
+        /* Configuração do palco 3D */
+        .stage-3d {
+            perspective: 1200px; /* Profundidade da câmera */
+            transform-style: preserve-3d;
+            overflow: hidden; /* Importante para não gerar barra de rolagem horizontal durante o voo */
+        }
+        
+        /* Novo container para o voo rasante */
+        .sleigh-fly-container {
+            position: absolute;
+            top: 30%; /* Altura do voo */
+            left: 0;
+            width: 100%;
+            height: 200px;
+            z-index: 40; /* Passa na frente da árvore */
+            pointer-events: none;
+            /* Duração total de 20s, mas só passa na tela nos primeiros 5s */
+            animation: sleigh-flyby 20s linear infinite; 
+        }
+
+        /* O trenó em si */
+        .sleigh-wrapper {
+            transform-style: preserve-3d;
+            display: flex;
+            justify-content: center;
+            width: 400px; 
+        }
+
+    </style>
+</head>
+<body class="bg-slate-950 overflow-hidden h-screen w-screen flex flex-col items-center justify-end relative">
+
+    <!-- Canvas para a Neve -->
+    <canvas id="snowCanvas" class="absolute top-0 left-0 w-full h-full z-0 pointer-events-none"></canvas>
+
+    <!-- Brilho de fundo (Ambiente) -->
+    <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-yellow-500/10 rounded-full blur-[100px] z-0"></div>
+
+    <!-- PALCO 3D PRINCIPAL -->
+    <div class="relative z-10 mb-8 flex flex-col items-center stage-3d w-full h-full justify-end pb-20">
+        
+        <!-- NOVA ESTRUTURA: Camada do voo rasante -->
+        <div class="sleigh-fly-container">
+            <!-- O Wrapper centraliza o SVG -->
+            <div class="sleigh-wrapper">
+                <!-- O SVG do Trenó -->
+                <div class="w-full h-full drop-shadow-lg animate-[gallop_1s_ease-in-out_infinite] relative">
+                    <!-- Flip horizontal para as renas correrem na direção certa -->
+                    <svg viewBox="0 0 240 80" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-96 h-auto transform -scale-x-100">
+                        <!-- Grupo das Renas -->
+                        <g id="reindeer-team" fill="#8B4513">
+                            <!-- Rena 3 (Fundo) -->
+                            <g transform="translate(20, 10) scale(0.9)">
+                                <!-- Substituí o atributo 'd' pela classe 'reindeer-body' que controla a animação -->
+                                <path class="reindeer-body" /> <!-- Corpo animado -->
+                                <path d="M18,32 Q15,25 10,28 Q12,20 20,22 Z" fill="#5C4033"/> <!-- Cabeça/Chifre -->
+                            </g>
+                            <!-- Rena 2 (Meio) -->
+                            <g transform="translate(50, 5) scale(0.95)">
+                                <!-- Adicionado delay na animação para não ficarem sincronizadas -->
+                                <path class="reindeer-body [animation-delay:0.2s]" /> <!-- Corpo animado com delay -->
+                                <path d="M18,32 Q15,25 10,28 Q12,20 20,22 Z" fill="#5C4033"/>
+                                <path d="M15,38 L30,38" stroke="#FFD700" stroke-width="1"/> <!-- Arreio -->
+                            </g>
+                            <!-- Rena 1 (Frente - Líder) -->
+                            <g transform="translate(80, 0)">
+                                <!-- Adicionado delay maior -->
+                                <path class="reindeer-body [animation-delay:0.4s]" /> <!-- Corpo animado com delay -->
+                                <path d="M18,32 Q15,25 10,28 Q12,20 20,22 Z" fill="#5C4033"/>
+                                <path d="M15,38 L35,38" stroke="#FFD700" stroke-width="1"/> <!-- Arreio -->
+                                <!-- Nariz Vermelho (Rudolph) -->
+                                <circle cx="10" cy="28" r="2" fill="#FF0000"/>
+                            </g>
+                        </g>
+                        
+                        <!-- Cordas/Rédeas -->
+                        <g id="reins" stroke="#FFD700" stroke-width="1" fill="none">
+                            <path d="M35,45 C60,40 90,40 115,42" />
+                            <path d="M65,40 C80,38 100,38 115,42" />
+                            <path d="M95,35 C105,35 110,38 115,42" />
+                        </g>
+
+                        <!-- Trenó Vermelho -->
+                        <g id="sleigh">
+                            <path d="M110,50 L170,50 Q180,45 175,40 L170,40 Q175,45 165,48 L115,48 Q105,45 110,40 L105,40 Q100,48 110,50 Z" fill="#FFD700"/>
+                            <path d="M115,48 C115,35 125,25 140,25 L165,25 C175,25 180,35 175,48 L115,48 Z" fill="#C62828"/>
+                            <path d="M140,25 L165,25" stroke="#B71C1C" stroke-width="2"/>
+                        </g>
+
+                        <!-- Papai Noel -->
+                        <g id="santa">
+                            <path d="M135,40 C135,30 145,28 150,30 C155,28 165,30 165,40 L135,40 Z" fill="#C62828"/>
+                            <path d="M142,32 Q150,42 158,32 Q155,30 150,30 Q145,30 142,32 Z" fill="#FFFFFF"/>
+                            <circle cx="150" cy="30" r="3" fill="#FFCCBC"/>
+                            <path d="M145,28 Q150,20 155,28 L145,28 Z" fill="#C62828"/>
+                            <circle cx="155" cy="28" r="1.5" fill="#FFFFFF"/>
+                        </g>
+                    </svg>
+                    
+                    <!-- Rastro mágico -->
+                    <div class="absolute top-1/2 right-20 w-48 h-4 bg-gradient-to-l from-transparent via-yellow-200/60 to-transparent blur-md opacity-80 transform translate-x-10 -translate-y-2"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Container da Árvore (Centro do Universo 3D) -->
+        <div id="tree-container" class="relative w-[400px] h-[550px] flex justify-center" style="transform: translateZ(0); transform-style: flat;">
+            <!-- Tronco -->
+            <div class="absolute bottom-0 w-16 h-24 bg-gradient-to-r from-amber-900 via-amber-800 to-amber-950 rounded-lg shadow-2xl z-10"></div>
+            
+            <!-- A folhagem será injetada aqui -->
+            <div id="foliage-layer" class="absolute bottom-10 w-full h-full z-20 flex flex-col items-center justify-end"></div>
+            
+            <!-- Estrela do Topo -->
+            <div class="absolute -top-4 z-50 text-yellow-300 animate-[glow-star_3s_infinite_ease-in-out]">
+                <svg width="80" height="80" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                </svg>
+            </div>
+        </div>
+
+        <!-- Texto Dourado -->
+        <h1 class="font-['Mountains_of_Christmas'] text-6xl md:text-8xl mt-4 text-gold-gradient tracking-wide z-30 relative" style="transform: translateZ(20px);">
+            Feliz Natal
+        </h1>
+        
+        <!-- Chão de neve -->
+        <div class="absolute bottom-0 w-[150%] h-32 bg-slate-100 blur-xl opacity-20 rounded-[100%] z-0" style="transform: translateZ(-50px);"></div>
+    </div>
+
+    <script>
+        // --- LÓGICA DA NEVE (CANVAS) ---
+        const canvas = document.getElementById('snowCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+        canvas.width = width;
+        canvas.height = height;
+
+        const snowflakes = [];
+        const numFlakes = 150;
+
+        class Snowflake {
+            constructor() {
+                this.x = Math.random() * width;
+                this.y = Math.random() * height;
+                this.size = Math.random() * 3 + 1;
+                this.speedY = Math.random() * 1 + 0.5;
+                this.speedX = Math.random() * 0.5 - 0.25;
+                this.opacity = Math.random() * 0.5 + 0.3;
+            }
+
+            update() {
+                this.y += this.speedY;
+                this.x += this.speedX;
+
+                if (this.y > height) {
+                    this.y = 0;
+                    this.x = Math.random() * width;
+                }
+            }
+
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255, 255, 255, ${this.opacity})`;
+                ctx.fill();
+            }
+        }
+
+        function initSnow() {
+            for (let i = 0; i < numFlakes; i++) {
+                snowflakes.push(new Snowflake());
+            }
+        }
+
+        function animateSnow() {
+            ctx.clearRect(0, 0, width, height);
+            snowflakes.forEach(flake => {
+                flake.update();
+                flake.draw();
+            });
+            requestAnimationFrame(animateSnow);
+        }
+
+        window.addEventListener('resize', () => {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+        });
+
+        initSnow();
+        animateSnow();
+
+        // --- LÓGICA DA ÁRVORE (GERAÇÃO PROCEDURAL) ---
+        const foliageContainer = document.getElementById('foliage-layer');
+        
+        const branchColors = [
+            'border-b-green-900',
+            'border-b-green-800',
+            'border-b-emerald-900',
+            'border-b-emerald-800'
+        ];
+
+        const lightColors = ['#ef4444', '#3b82f6', '#eab308', '#a855f7', '#fff'];
+
+        const ornamentColors = [
+            'bg-red-600', 'bg-red-700',
+            'bg-yellow-500', 'bg-yellow-400',
+            'bg-slate-300',
+            'bg-blue-600'
+        ];
+
+        function createTree() {
+            const levels = 18;
+            const baseWidth = 380;
+            
+            for (let i = 0; i < levels; i++) {
+                const progress = i / levels; 
+                const currentWidth = 40 + (progress * baseWidth);
+                const branchesPerLevel = 10 + (i * 4);
+                
+                const layerDiv = document.createElement('div');
+                layerDiv.className = 'absolute flex justify-center items-end';
+                layerDiv.style.bottom = `${(levels - i - 1) * 25}px`; 
+                layerDiv.style.width = `${currentWidth}px`;
+                layerDiv.style.height = '60px';
+                layerDiv.style.zIndex = i + 1;
+
+                // Ramos
+                for (let j = 0; j < branchesPerLevel; j++) {
+                    const branch = document.createElement('div');
+                    branch.className = `pine-branch ${branchColors[Math.floor(Math.random() * branchColors.length)]}`;
+                    
+                    const xPos = (Math.random() * 100) - 50; 
+                    const rotation = (Math.random() * 40) - 20;
+                    
+                    branch.style.left = `50%`;
+                    branch.style.marginLeft = `${(xPos * (currentWidth/100))}px`;
+                    branch.style.transform = `rotate(${rotation}deg) scale(${1 + Math.random() * 0.5})`;
+                    
+                    layerDiv.appendChild(branch);
+                }
+
+                // Luzes
+                const lightsCount = 3 + Math.floor(i * 1.5); 
+                for (let l = 0; l < lightsCount; l++) {
+                    const light = document.createElement('div');
+                    const color = lightColors[Math.floor(Math.random() * lightColors.length)];
+                    const delay = Math.random() * 2;
+                    const duration = 1 + Math.random() * 2;
+                    
+                    light.className = 'absolute rounded-full w-2 h-2 z-50';
+                    light.style.backgroundColor = color;
+                    light.style.color = color;
+                    
+                    const xPos = (Math.random() * 90) - 45;
+                    light.style.left = `50%`;
+                    light.style.marginLeft = `${(xPos * (currentWidth/100))}px`;
+                    light.style.bottom = `${Math.random() * 30}px`;
+                    
+                    light.style.animation = `twinkle ${duration}s infinite alternate ${delay}s`;
+                    light.style.boxShadow = `0 0 5px ${color}`;
+
+                    layerDiv.appendChild(light);
+                }
+
+                // Enfeites
+                if (i > 2) {
+                    const ornCount = Math.floor(Math.random() * (i / 2));
+                    for (let o = 0; o < ornCount; o++) {
+                        const ball = document.createElement('div');
+                        const colorClass = ornamentColors[Math.floor(Math.random() * ornamentColors.length)];
+                        
+                        ball.className = `absolute rounded-full w-4 h-4 z-40 shadow-md ${colorClass} ornament-shine`;
+                        
+                        const xPos = (Math.random() * 80) - 40;
+                        ball.style.left = `50%`;
+                        ball.style.marginLeft = `${(xPos * (currentWidth/100))}px`;
+                        ball.style.bottom = `${Math.random() * 25}px`;
+                        
+                        ball.style.transformOrigin = 'top center';
+                        ball.style.animation = `sway 3s infinite ease-in-out ${Math.random()}s`;
+
+                        layerDiv.appendChild(ball);
+                    }
+                }
+
+                foliageContainer.appendChild(layerDiv);
+            }
+        }
+
+        createTree();
+
+    </script>
+</body>
+</html>
